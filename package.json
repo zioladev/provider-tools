@@ -1,6 +1,6 @@
 {
   "name": "@zioladev/provider-tools",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Define, validate, and register structured browser tools for the experimental WebMCP API.",
   "keywords": [
     "webmcp",

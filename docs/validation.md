@@ -29,8 +29,8 @@ when `ok` is true; a single error blocks the **whole** provider.
 | `missing_handler` | error | `handler` is absent (or the provider has no tools) |
 | `invalid_handler` | error | `handler` is not a function |
 | `missing_schema` | error | `inputSchema` is absent |
-| `invalid_schema` | error | `inputSchema` is malformed (not an object, bad `properties`/`required`) |
-| `unsupported_schema` | error | schema uses a construct outside the supported subset |
+| `invalid_schema` | error | `inputSchema` is malformed (not an object, bad `properties`/`required`, `minLength`/`maxLength` not a non-negative integer) |
+| `unsupported_schema` | error | schema uses a construct outside the supported subset (annotations such as `title`, `default` and `examples` are accepted) |
 | `required_unknown_property` | error | `required` names a property not in `properties` |
 | `missing_additional_properties_false` | warning | an object node omits `additionalProperties: false` |
 | `state_changing_evidence_notice` | informational | reminder that the handler must return an `ExecutionResult` |
@@ -40,7 +40,7 @@ when `ok` is true; a single error blocks the **whole** provider.
 | code | meaning |
 | --- | --- |
 | `invalid_input` | call arguments do not satisfy `inputSchema`; the handler is **not** called |
-| `invalid_execution_result` | a `state-changing` handler returned a non-conforming result |
+| `invalid_execution_result` | a `state-changing` handler returned a non-conforming result (including `executed: true` without a non-empty string `confirmationId`) |
 | `handler_threw` | the handler threw; contained as a structured error |
 
 ## Registration / runtime

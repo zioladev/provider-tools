@@ -14,7 +14,11 @@ import type { Finding, JSONSchema, ProviderDef, ProviderToolDef } from './types.
 /** The JSON-Schema `type` values the kit supports. */
 export const SUPPORTED_TYPES = ['object', 'string', 'number', 'integer', 'boolean', 'array'] as const;
 
-/** The schema keywords the kit understands. Anything else is unsupported. */
+/**
+ * The validation and structure keywords the kit understands. Every validation keyword here is
+ * enforced by `validateInput` at call time; a keyword the kit does not enforce is not listed, so
+ * it is rejected rather than silently accepted.
+ */
 export const SUPPORTED_KEYWORDS = new Set([
   'type',
   'properties',
@@ -23,14 +27,34 @@ export const SUPPORTED_KEYWORDS = new Set([
   'enum',
   'minimum',
   'maximum',
+  'minLength',
+  'maxLength',
   'additionalProperties',
+]);
+
+/**
+ * JSON-Schema annotations. They assert nothing, so they are accepted anywhere and kept as written.
+ * The kit never inserts a `default` into arguments, and `examples` never restrict a value.
+ * Matches the annotation set of the consumer runtime (interop-runtime D47).
+ */
+export const ANNOTATION_KEYWORDS = new Set([
   'description',
   'title',
+  'default',
+  'examples',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+  '$comment',
+  '$schema',
+  '$id',
 ]);
 
 /** Keywords that are explicitly rejected with a targeted message. */
 const REJECTED_KEYWORDS: Record<string, string> = {
   $ref: 'references ($ref) are not supported; inline the schema',
+  $defs: 'definitions ($defs) are not supported; inline the schema',
+  definitions: 'definitions are not supported; inline the schema',
   oneOf: 'oneOf is not supported',
   anyOf: 'anyOf is not supported',
   allOf: 'allOf is not supported',
@@ -134,7 +158,7 @@ function validateSchema(
   for (const key of Object.keys(schema)) {
     if (key in REJECTED_KEYWORDS) {
       findings.push(err(CODES.UNSUPPORTED_SCHEMA, `${REJECTED_KEYWORDS[key]} (at ${path || '(root)'})`, scope));
-    } else if (!SUPPORTED_KEYWORDS.has(key)) {
+    } else if (!SUPPORTED_KEYWORDS.has(key) && !ANNOTATION_KEYWORDS.has(key)) {
       findings.push(
         err(CODES.UNSUPPORTED_SCHEMA, `unsupported schema keyword "${key}" (at ${path || '(root)'})`, scope),
       );
@@ -152,6 +176,16 @@ function validateSchema(
       );
     } else if (typeof type !== 'string' || !(SUPPORTED_TYPES as readonly string[]).includes(type)) {
       findings.push(err(CODES.UNSUPPORTED_SCHEMA, `unsupported type ${JSON.stringify(type)} (at ${path || '(root)'})`, scope));
+    }
+  }
+
+  // minLength / maxLength: enforced on strings by validateInput, so the value must be usable.
+  for (const key of ['minLength', 'maxLength']) {
+    const n = schema[key];
+    if (n !== undefined && !(typeof n === 'number' && Number.isInteger(n) && n >= 0)) {
+      findings.push(
+        err(CODES.INVALID_SCHEMA, `${key} at ${path || '(root)'} must be a non-negative integer`, scope),
+      );
     }
   }
 

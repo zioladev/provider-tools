@@ -27,6 +27,10 @@ The kit validates that every `inputSchema` uses only these constructs, and **rej
 anything else at registration. Staying in this subset also keeps schemas inside the
 intersection that GPT, Claude, and Gemini all accept.
 
+Every validation keyword the kit accepts is one it **enforces** at call time. A keyword it
+does not enforce is rejected rather than accepted, so a definition never appears to be
+checked more thoroughly than it is.
+
 | Supported | Notes |
 | --- | --- |
 | `type` | one of `object`, `string`, `number`, `integer`, `boolean`, `array` |
@@ -35,12 +39,24 @@ intersection that GPT, Claude, and Gemini all accept.
 | `required` | array of strings; each must exist in `properties` |
 | `enum` | array of allowed values |
 | `minimum` / `maximum` | numeric bounds |
+| `minLength` / `maxLength` | string length bounds, counted in characters (code points); non-negative integers |
 | `additionalProperties` | must be `false` (or omitted) |
-| `description` / `title` | free-form annotations |
 
-**Not supported (rejected at registration):** `$ref`, `oneOf`/`anyOf`/`allOf`, `not`,
-`patternProperties`, boolean-as-schema, and union types like `["string","null"]`. Use a
-single concrete `type` and inline your schemas.
+**Annotations** are accepted anywhere and kept as written in the registered schema. They
+assert nothing and are never used to validate or change input:
+
+`description`, `title`, `default`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
+`$comment`, `$schema`, `$id`
+
+The kit never inserts a `default` into the arguments: a property that is missing from the
+call stays missing, and a `default` does not satisfy `required`. `examples` do not restrict
+which values are allowed. If your handler wants a fallback, apply it in the handler.
+
+**Not supported (rejected at registration):** composition and references (`$ref`, `$defs`,
+`definitions`, `oneOf`/`anyOf`/`allOf`, `not`), `patternProperties`, boolean-as-schema,
+union types like `["string","null"]`, and any validation keyword the kit does not enforce
+(for example `pattern`, `format`, `multipleOf`, `minItems`, `uniqueItems`). Use a single
+concrete `type` and inline your schemas.
 
 A **no-argument** tool still declares a schema:
 
@@ -55,6 +71,7 @@ missing, because omitting it weakens input rejection.
 
 At call time the kit validates the incoming arguments against your `inputSchema`. If they
 don't conform — wrong type, missing `required`, unknown property under
-`additionalProperties: false`, out-of-range number, non-`enum` value — the **handler is
-not called** and the tool returns a structured `invalid_input` error. Nothing is silently
-coerced, so your handler always sees input that matches its declared schema.
+`additionalProperties: false`, out-of-range number, string outside `minLength`/`maxLength`,
+non-`enum` value — the **handler is not called** and the tool returns a structured `invalid_input` error. Nothing is silently
+coerced and no `default` is filled in, so your handler always sees the input as sent, and
+that input matches its declared schema.

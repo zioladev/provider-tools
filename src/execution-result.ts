@@ -6,7 +6,7 @@
  *   { executed: false, error: { code: string, message: string } }
  *
  * This is a contract, not a convention: an unverifiable return (no `executed`,
- * a missing `confirmationId`, an array, etc.) is rejected so consumers never
+ * a missing, non-string or blank `confirmationId`, an array, etc.) is rejected so consumers never
  * have to guess whether a state change actually happened.
  */
 
@@ -27,7 +27,8 @@ export function validateExecutionResult(value: unknown): ExecutionResultCheck {
     return { ok: false, message: 'ExecutionResult.executed must be a boolean' };
   }
   if (v['executed'] === true) {
-    if (typeof v['confirmationId'] !== 'string' || !v['confirmationId']) {
+    const id = v['confirmationId'];
+    if (typeof id !== 'string' || id.trim() === '') {
       return { ok: false, message: 'ExecutionResult.confirmationId must be a non-empty string when executed:true' };
     }
     return { ok: true };

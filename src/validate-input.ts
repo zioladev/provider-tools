@@ -4,7 +4,8 @@
  * Validates a call's arguments against the tool's declared `inputSchema` (the
  * supported JSON-Schema subset) and REJECTS anything that does not conform. No
  * coercion is ever performed — an out-of-shape value fails the call with a
- * structured error rather than being silently changed.
+ * structured error rather than being silently changed. Annotations (`default`, `examples`,
+ * `title`, …) are ignored here: a `default` is never inserted into the arguments.
  */
 
 import type { JSONSchema, ToolInput } from './types.ts';
@@ -54,6 +55,8 @@ function check(schema: JSONSchema, value: unknown, path: string, out: InputViola
     case 'string':
       if (typeof value !== 'string') {
         out.push({ path, message: `must be a string (got ${typeName(value)})` });
+      } else {
+        checkLength(schema, value, path, out);
       }
       break;
     case 'boolean':
@@ -76,7 +79,14 @@ function check(schema: JSONSchema, value: unknown, path: string, out: InputViola
       }
       break;
     default:
-      // No/unknown type at this node: nothing to assert beyond enum (handled).
+      // No type at this node. JSON Schema applies a length limit to any string value and a range
+      // limit to any number, whatever `type` says, and validateDefinition accepts them here, so
+      // they are enforced rather than silently ignored. Other values are not constrained.
+      if (typeof value === 'string') {
+        checkLength(schema, value, path, out);
+      } else if (typeof value === 'number' && Number.isFinite(value)) {
+        checkRange(schema, value, path, out);
+      }
       break;
   }
 }
@@ -89,6 +99,19 @@ function checkRange(schema: JSONSchema, value: number, path: string, out: InputV
   }
   if (typeof max === 'number' && value > max) {
     out.push({ path, message: `must be <= ${max}` });
+  }
+}
+
+function checkLength(schema: JSONSchema, value: string, path: string, out: InputViolation[]): void {
+  const min = schema['minLength'];
+  const max = schema['maxLength'];
+  // JSON Schema counts characters (code points), not UTF-16 code units.
+  const length = [...value].length;
+  if (typeof min === 'number' && length < min) {
+    out.push({ path, message: `must be at least ${min} characters long` });
+  }
+  if (typeof max === 'number' && length > max) {
+    out.push({ path, message: `must be at most ${max} characters long` });
   }
 }
 

@@ -16,12 +16,14 @@ A `state-changing` handler must resolve to one of:
 { executed: false, error: { code: string, message: string } }
 ```
 
-- `confirmationId` is proof a change occurred. Supply your own, or use the optional
+- `confirmationId` is proof a change occurred. It must be a non-empty string: `null`, a
+  number, `''` or a whitespace-only string is rejected. Supply your own, or use the optional
   `mintConfirmationId(prefix)` helper (e.g. `mintConfirmationId('ORDER')` → `ORDER-4821`).
 - `data` is any extra structured detail (the priced lines, the booked time, …).
 
 If a `state-changing` handler returns something that is **not** a valid `ExecutionResult`
-— no `executed` field, a missing `confirmationId`, an array, a bare string — the kit
+— no `executed` field, a missing, non-string or blank `confirmationId`, an array, a bare
+string — the kit
 rejects it with an `invalid_execution_result` error rather than passing an ambiguous
 result to the consumer. This is a contract, not a convention: leaving execution evidence
 optional is exactly what causes consumers to misclassify actions.
